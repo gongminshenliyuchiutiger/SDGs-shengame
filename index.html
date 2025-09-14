@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SDGs神遊戲系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; }
+        .card-flip {
+            transform-style: preserve-3d;
+            transition: transform 0.6s;
+        }
+        .card-flip.flipped {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+        }
+        .matched {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+        .shake {
+            animation: shake 0.5s;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* 吉祥物樣式 */
+        #mascot img {
+            filter: drop-shadow(0 0 0 transparent); /* 初始狀態無發光 */
+            transition: filter 0.3s ease-in-out, transform 0.1s ease-out; /* 過渡效果 */
+            transform-origin: bottom center; /* 設置變形原點 */
+        }
+        #mascot:hover img {
+            animation: mascot-shake 0.5s infinite alternate; /* 懸停時抖動 */
+            filter: drop-shadow(0 0 8px rgba(0, 255, 255, 0.7)); /* 懸停時發光 (青色) */
+        }
+        #mascot.clicked img {
+            animation: mascot-pop 0.3s forwards; /* 點擊時彈跳 */
+            filter: drop-shadow(0 0 12px rgba(0, 255, 255, 0.9)); /* 點擊時更強的發光 */
+        }
+
+        @keyframes mascot-shake {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+            100% { transform: translateY(0); }
+        }
+
+        @keyframes mascot-pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-green-50 min-h-screen relative pb-20"> <!-- 增加底部內邊距以容納版權和吉祥物 -->
+    <div class="container mx-auto px-4 py-8">
+        <!-- 遊戲標題 -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2"><i class="fas fa-earth-americas mr-2"></i>SDGs神遊戲系統</h1>
+            <p class="text-lg text-gray-600">成為 SDGs神，不再只是夢想！</p>
+        </div>
+
+        <!-- 遊戲模式選擇 -->
+        <div class="flex justify-center gap-4 mb-6">
+            <button id="matchingMode" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">
+                <i class="fas fa-bullseye mr-2"></i>配對遊戲
+            </button>
+            <button id="quizMode" class="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">
+                <i class="fas fa-brain mr-2"></i>問答遊戲
+            </button>
+            <button id="exploreMode" class="bg-purple-500 hover:bg-purple-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">
+                <i class="fas fa-search mr-2"></i>探索模式
+            </button>
+        </div>
+
+        <!-- 遊戲狀態 -->
+        <div id="gameStats" class="flex justify-center items-center gap-8 mb-8">
+            <div class="bg-white rounded-lg px-6 py-3 shadow-md">
+                <span class="text-gray-600">進度：</span>
+                <span id="progress" class="font-bold text-green-600">0</span>
+                <span class="text-gray-600">/ <span id="total">17</span></span>
+            </div>
+            <div class="bg-white rounded-lg px-6 py-3 shadow-md">
+                <span class="text-gray-600">分數：</span>
+                <span id="score" class="font-bold text-blue-600">0</span>
+            </div>
+            <button id="resetBtn" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">
+                <i class="fas fa-arrows-rotate mr-2"></i>重新開始
+            </button>
+        </div>
+
+        <!-- 遊戲區域 -->
+        <div id="gameBoard" class="grid grid-cols-4 gap-4 max-w-4xl mx-auto mb-8">
+            <!-- 卡片將由JavaScript生成 -->
+        </div>
+
+        <!-- 勝利訊息 -->
+        <div id="winMessage" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-xl p-8 text-center max-w-md mx-4">
+                <div class="text-6xl mb-4"><i class="fas fa-trophy text-yellow-500"></i></div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-2">恭喜完成！</h2>
+                <p class="text-gray-600 mb-4">你成功配對了所有SDGs目標！</p>
+                <p class="text-sm text-gray-500 mb-6">透過這個遊戲，你更了解聯合國永續發展目標了！</p>
+                <button id="playAgainBtn" class="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">
+                    再玩一次
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 版權聲明 -->
+    <footer class="fixed bottom-4 left-0 right-0 text-center text-gray-500 text-sm py-4 mt-8">
+        Copyright © Liyuchiutiger Gongminshen
+    </footer>
+
+    <!-- 吉祥物 -->
+    <div id="mascot" class="fixed bottom-4 left-4 z-50 cursor-pointer">
+        <img src="image/LiyuChillGuy.svg" alt="吉祥物" class="w-24 h-24">
+    </div>
+
+    <script>
+        // 完整的17項SDGs資料
+        const sdgsData = [
+            { id: 1, name: '消除貧窮', icon: 'fas fa-home', color: 'bg-red-500', description: '在世界各地消除一切形式的貧窮' },
+            { id: 2, name: '消除飢餓', icon: 'fas fa-seedling', color: 'bg-yellow-500', description: '消除飢餓，實現糧食安全，改善營養狀況和促進永續農業' },
+            { id: 3, name: '健康與福祉', icon: 'fas fa-heartbeat', color: 'bg-green-500', description: '確保健康的生活方式，促進各年齡層人群的福祉' },
+            { id: 4, name: '優質教育', icon: 'fas fa-graduation-cap', color: 'bg-red-600', description: '確保包容和公平的優質教育，讓全民享有終身學習機會' },
+            { id: 5, name: '性別平等', icon: 'fas fa-venus-mars', color: 'bg-orange-500', description: '實現性別平等，增強所有婦女和女童的權能' },
+            { id: 6, name: '淨水與衛生', icon: 'fas fa-tint', color: 'bg-blue-400', description: '為所有人提供水和環境衛生並對其進行永續管理' },
+            { id: 7, name: '可負擔能源', icon: 'fas fa-bolt', color: 'bg-yellow-400', description: '確保人人獲得負擔得起、可靠和永續的現代能源' },
+            { id: 8, name: '就業與經濟成長', icon: 'fas fa-chart-line', color: 'bg-purple-500', description: '促進持久、包容和永續經濟增長，促進充分的生產性就業' },
+            { id: 9, name: '工業創新基礎建設', icon: 'fas fa-industry', color: 'bg-orange-600', description: '建造具備抵禦災害能力的基礎設施，促進包容和永續的工業化' },
+            { id: 10, name: '減少不平等', icon: 'fas fa-balance-scale', color: 'bg-pink-500', description: '減少國內和國家間不平等' },
+            { id: 11, name: '永續城市', icon: 'fas fa-city', color: 'bg-yellow-600', description: '建設包容、安全、有抵禦災害能力和永續的城市和人類住區' },
+            { id: 12, name: '責任消費與生產', icon: 'fas fa-recycle', color: 'bg-green-600', description: '確保永續消費和生產模式' },
+            { id: 13, name: '氣候行動', icon: 'fas fa-thermometer-half', color: 'bg-green-700', description: '採取緊急行動應對氣候變化及其影響' },
+            { id: 14, name: '海洋生態', icon: 'fas fa-water', color: 'bg-blue-500', description: '保護和永續利用海洋和海洋資源以促進永續發展' },
+            { id: 15, name: '陸地生態', icon: 'fas fa-tree', color: 'bg-green-800', description: '保護、恢復和促進永續利用陸地生態系統' },
+            { id: 16, name: '和平與正義制度', icon: 'fas fa-gavel', color: 'bg-blue-600', description: '促進和平包容的社會以促進永續發展' },
+            { id: 17, name: '全球夥伴關係', icon: 'fas fa-handshake', color: 'bg-indigo-600', description: '加強執行手段，重振永續發展全球夥伴關係' }
+        ];
+
+        let gameState = {
+            mode: 'matching',
+            cards: [],
+            flippedCards: [],
+            currentQuestion: 0,
+            currentSDG: 0,
+            progress: 0,
+            score: 0,
+            isProcessing: false,
+            usedQuestions: []
+        };
+
+        // 問答題目
+        const quizQuestions = [
+            { type: 'icon', question: '這個圖標代表哪個SDG目標？', answer: 'name' },
+            { type: 'name', question: '哪個圖標代表這個目標？', answer: 'icon' },
+            { type: 'description', question: '這個描述對應哪個SDG目標？', answer: 'name' }
+        ];
+
+        // 初始化遊戲
+        function initGame(mode = 'matching') {
+            gameState = {
+                mode: mode,
+                cards: [],
+                flippedCards: [],
+                currentQuestion: 0,
+                currentSDG: 0,
+                progress: 0,
+                score: 0,
+                isProcessing: false,
+                usedQuestions: []
+            };
+
+            updateModeButtons();
+            
+            if (mode === 'matching') {
+                initMatchingGame();
+            } else if (mode === 'quiz') {
+                initQuizGame();
+            } else if (mode === 'explore') {
+                initExploreGame();
+            }
+            
+            updateUI();
+        }
+
+        // 配對遊戲初始化
+        function initMatchingGame() {
+            // 隨機選擇8個SDG目標
+            const selectedSDGs = shuffleArray([...sdgsData]).slice(0, 8);
+            
+            const cards = [];
+            selectedSDGs.forEach(sdg => {
+                cards.push({
+                    id: `icon-${sdg.id}`,
+                    type: 'icon',
+                    sdgId: sdg.id,
+                    content: sdg.icon,
+                    color: sdg.color
+                });
+                cards.push({
+                    id: `text-${sdg.id}`,
+                    type: 'text',
+                    sdgId: sdg.id,
+                    content: sdg.name,
+                    color: sdg.color
+                });
+            });
+
+            gameState.cards = shuffleArray(cards);
+            document.getElementById('total').textContent = selectedSDGs.length;
+            renderMatchingGame();
+        }
+
+        // 問答遊戲初始化
+        function initQuizGame() {
+            gameState.usedQuestions = [];
+            document.getElementById('total').textContent = '17';
+            renderQuizGame();
+        }
+
+        // 探索模式初始化
+        function initExploreGame() {
+            document.getElementById('total').textContent = '17';
+            renderExploreGame();
+        }
+
+        // 洗牌函數
+        function shuffleArray(array) {
+            const newArray = [...array];
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        }
+
+        // 渲染配對遊戲
+        function renderMatchingGame() {
+            const gameBoard = document.getElementById('gameBoard');
+            gameBoard.innerHTML = '';
+            gameBoard.className = 'grid grid-cols-4 gap-4 max-w-4xl mx-auto mb-8';
+
+            gameState.cards.forEach((card, index) => {
+                const cardElement = document.createElement('div');
+                cardElement.className = 'relative h-24 cursor-pointer';
+                cardElement.innerHTML = `
+                    <div class="card-flip w-full h-full" data-index="${index}">
+                        <div class="card-front bg-gradient-to-br from-purple-400 to-purple-600 rounded-lg flex items-center justify-center shadow-lg">
+                            <div class="text-white text-2xl"><i class="fas fa-globe"></i></div>
+                        </div>
+                        <div class="card-back ${card.color} rounded-lg flex items-center justify-center shadow-lg">
+                            <div class="text-white font-medium text-center px-2">
+                                ${card.type === 'icon' ? 
+                                    `<div class="text-3xl"><i class="${card.content}"></i></div>` : 
+                                    `<div class="text-sm">${card.content}</div>`
+                                }
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                cardElement.addEventListener('click', () => flipCard(index));
+                gameBoard.appendChild(cardElement);
+            });
+        }
+
+        // 渲染問答遊戲
+        function renderQuizGame() {
+            if (gameState.progress >= 17) {
+                showWinMessage();
+                return;
+            }
+
+            const currentSDG = sdgsData[gameState.progress];
+            const questionType = quizQuestions[Math.floor(Math.random() * quizQuestions.length)];
+            
+            const gameBoard = document.getElementById('gameBoard');
+            gameBoard.className = 'max-w-2xl mx-auto mb-8';
+            
+            let questionContent = '';
+            let options = [];
+            
+            if (questionType.type === 'icon') {
+                questionContent = `<div class="text-6xl mb-4"><i class="${currentSDG.icon}"></i></div><p class="text-xl">${questionType.question}</p>`;
+                options = shuffleArray([...sdgsData]).slice(0, 4);
+                if (!options.find(opt => opt.id === currentSDG.id)) {
+                    options[0] = currentSDG;
+                    options = shuffleArray(options);
+                }
+            } else if (questionType.type === 'name') {
+                questionContent = `<p class="text-xl mb-4">${questionType.question}</p><p class="text-2xl font-bold text-gray-800">${currentSDG.name}</p>`;
+                options = shuffleArray([...sdgsData]).slice(0, 4);
+                if (!options.find(opt => opt.id === currentSDG.id)) {
+                    options[0] = currentSDG;
+                    options = shuffleArray(options);
+                }
+            } else {
+                questionContent = `<p class="text-lg mb-4">${currentSDG.description}</p><p class="text-xl">${questionType.question}</p>`;
+                options = shuffleArray([...sdgsData]).slice(0, 4);
+                if (!options.find(opt => opt.id === currentSDG.id)) {
+                    options[0] = currentSDG;
+                    options = shuffleArray(options);
+                }
+            }
+
+            gameBoard.innerHTML = `
+                <div class="bg-white rounded-xl p-8 shadow-lg text-center">
+                    <div class="mb-6">
+                        ${questionContent}
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        ${options.map((option, index) => `
+                            <button class="quiz-option bg-gray-100 hover:bg-blue-100 p-4 rounded-lg transition-colors text-left" data-sdg-id="${option.id}">
+                                ${questionType.answer === 'icon' ? 
+                                    `<div class="text-3xl mb-2"><i class="${option.icon}"></i></div><div class="text-sm">${option.name}</div>` :
+                                    `<div class="font-medium">${option.name}</div>`
+                                }
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            // 添加選項點擊事件
+            document.querySelectorAll('.quiz-option').forEach(button => {
+                button.addEventListener('click', (e) => handleQuizAnswer(parseInt(e.currentTarget.dataset.sdgId), currentSDG.id));
+            });
+        }
+
+        // 渲染探索模式
+        function renderExploreGame() {
+            const gameBoard = document.getElementById('gameBoard');
+            gameBoard.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto mb-8';
+            
+            gameBoard.innerHTML = sdgsData.map(sdg => `
+                <div class="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow cursor-pointer explore-card" data-sdg-id="${sdg.id}">
+                    <div class="${sdg.color} p-6 text-center">
+                        <div class="text-4xl mb-2"><i class="${sdg.icon}"></i></div>
+                        <div class="text-white font-bold">SDG ${sdg.id}</div>
+                    </div>
+                    <div class="p-4">
+                        <h3 class="font-bold text-lg mb-2">${sdg.name}</h3>
+                        <p class="text-gray-600 text-sm">${sdg.description}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            // 添加卡片點擊事件
+            document.querySelectorAll('.explore-card').forEach(card => {
+                card.addEventListener('click', (e) => {
+                    const sdgId = parseInt(e.currentTarget.dataset.sdgId);
+                    showSDGDetail(sdgId);
+                });
+            });
+        }
+
+        // 翻牌函數
+        function flipCard(index) {
+            if (gameState.isProcessing || 
+                gameState.flippedCards.includes(index) || 
+                gameState.flippedCards.length >= 2) {
+                return;
+            }
+
+            const cardElement = document.querySelector(`[data-index="${index}"]`);
+            cardElement.classList.add('flipped');
+            gameState.flippedCards.push(index);
+
+            if (gameState.flippedCards.length === 2) {
+                // gameState.attempts++; // 這邊的 attempts 變數在 gameState 裡沒有定義，不過影響不大，可以刪除或初始化
+                updateUI();
+                checkMatch();
+            }
+        }
+
+        // 檢查配對
+        function checkMatch() {
+            gameState.isProcessing = true;
+            const [index1, index2] = gameState.flippedCards;
+            const card1 = gameState.cards[index1];
+            const card2 = gameState.cards[index2];
+
+            setTimeout(() => {
+                if (card1.sdgId === card2.sdgId && card1.type !== card2.type) {
+                    // 配對成功
+                    gameState.progress++;
+                    gameState.score += 10;
+                    const cardElements = gameState.flippedCards.map(i => 
+                        document.querySelector(`[data-index="${i}"]`).parentElement
+                    );
+                    cardElements.forEach(el => el.classList.add('matched'));
+                    
+                    if (gameState.progress === parseInt(document.getElementById('total').textContent)) {
+                        setTimeout(() => showWinMessage(), 500);
+                    }
+                } else {
+                    // 配對失敗
+                    const cardElements = gameState.flippedCards.map(i => 
+                        document.querySelector(`[data-index="${i}"]`)
+                    );
+                    cardElements.forEach(el => {
+                        el.classList.add('shake');
+                        setTimeout(() => {
+                            el.classList.remove('flipped', 'shake');
+                        }, 500);
+                    });
+                }
+
+                gameState.flippedCards = [];
+                gameState.isProcessing = false;
+                updateUI();
+            }, 1000);
+        }
+
+        // 處理問答答案
+        function handleQuizAnswer(selectedId, correctId) {
+            const buttons = document.querySelectorAll('.quiz-option');
+            buttons.forEach(btn => btn.disabled = true);
+
+            if (selectedId === correctId) {
+                // 答對了
+                gameState.progress++;
+                gameState.score += 10;
+                document.querySelector(`[data-sdg-id="${selectedId}"]`).classList.add('bg-green-200');
+                
+                setTimeout(() => {
+                    if (gameState.progress >= 17) {
+                        showWinMessage();
+                    } else {
+                        renderQuizGame();
+                    }
+                    updateUI();
+                }, 1500);
+            } else {
+                // 答錯了
+                document.querySelector(`[data-sdg-id="${selectedId}"]`).classList.add('bg-red-200');
+                document.querySelector(`[data-sdg-id="${correctId}"]`).classList.add('bg-green-200');
+                
+                setTimeout(() => {
+                    gameState.progress++;
+                    if (gameState.progress >= 17) {
+                        showWinMessage();
+                    } else {
+                        renderQuizGame();
+                    }
+                    updateUI();
+                }, 2000);
+            }
+        }
+
+        // 顯示SDG詳細資訊
+        function showSDGDetail(sdgId) {
+            const sdg = sdgsData.find(s => s.id === sdgId);
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            modal.innerHTML = `
+                <div class="bg-white rounded-xl p-8 max-w-md mx-4">
+                    <div class="${sdg.color} p-6 rounded-lg text-center mb-4">
+                        <div class="text-5xl mb-2"><i class="${sdg.icon}"></i></div>
+                        <div class="text-white font-bold text-xl">SDG ${sdg.id}</div>
+                        <div class="text-white font-medium">${sdg.name}</div>
+                    </div>
+                    <p class="text-gray-700 mb-6">${sdg.description}</p>
+                    <button class="w-full bg-blue-500 hover:bg-blue-600 text-white py-3 rounded-lg font-medium transition-colors" onclick="this.parentElement.parentElement.remove()">
+                        關閉
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            
+            // 點擊背景關閉
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.remove();
+                }
+            });
+        }
+
+        // 更新模式按鈕
+        function updateModeButtons() {
+            document.querySelectorAll('#matchingMode, #quizMode, #exploreMode').forEach(btn => {
+                btn.classList.remove('bg-blue-500', 'bg-green-500', 'bg-purple-500');
+                btn.classList.remove('hover:bg-blue-600', 'hover:bg-green-600', 'hover:bg-purple-600');
+                btn.classList.add('bg-gray-400', 'hover:bg-gray-500');
+            });
+            
+            if (gameState.mode === 'matching') {
+                document.getElementById('matchingMode').classList.remove('bg-gray-400', 'hover:bg-gray-500');
+                document.getElementById('matchingMode').classList.add('bg-blue-500', 'hover:bg-blue-600');
+            } else if (gameState.mode === 'quiz') {
+                document.getElementById('quizMode').classList.remove('bg-gray-400', 'hover:bg-gray-500');
+                document.getElementById('quizMode').classList.add('bg-green-500', 'hover:bg-green-600');
+            } else if (gameState.mode === 'explore') {
+                document.getElementById('exploreMode').classList.remove('bg-gray-400', 'hover:bg-gray-500');
+                document.getElementById('exploreMode').classList.add('bg-purple-500', 'hover:bg-purple-600');
+            }
+        }
+
+        // 更新UI
+        function updateUI() {
+            document.getElementById('progress').textContent = gameState.progress;
+            document.getElementById('score').textContent = gameState.score;
+        }
+
+        // 顯示勝利訊息
+        function showWinMessage() {
+            document.getElementById('winMessage').classList.remove('hidden');
+        }
+
+        // 隱藏勝利訊息
+        function hideWinMessage() {
+            document.getElementById('winMessage').classList.add('hidden');
+        }
+
+        // 事件監聽器
+        document.getElementById('matchingMode').addEventListener('click', () => initGame('matching'));
+        document.getElementById('quizMode').addEventListener('click', () => initGame('quiz'));
+        document.getElementById('exploreMode').addEventListener('click', () => initGame('explore'));
+        document.getElementById('resetBtn').addEventListener('click', () => initGame(gameState.mode));
+        document.getElementById('playAgainBtn').addEventListener('click', () => {
+            hideWinMessage();
+            initGame(gameState.mode);
+        });
+
+        // 吉祥物點擊事件
+        const mascot = document.getElementById('mascot');
+        if (mascot) {
+            mascot.addEventListener('click', () => {
+                mascot.classList.add('clicked');
+                setTimeout(() => {
+                    mascot.classList.remove('clicked');
+                }, 300); // 移除'clicked'類別以允許動畫重播
+            });
+        }
+
+        // 初始化遊戲
+        initGame('matching');
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'97f0e73aa5294a46',t:'MTc1Nzg2MzU5Mi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
